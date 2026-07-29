@@ -1,1 +1,827 @@
 
+-- =============================================
+-- THE RAKE EXPLOIT HUB - Rayfield UI (REVISADO V7)
+-- =============================================
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "Rake",
+    LoadingTitle = "perai po...",
+    LoadingSubtitle = "nico's exploit",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "RakeLixo",
+        FileName = "RakeConfig"
+    },
+    Discord = {
+        Enabled = false
+    },
+    KeySystem = false
+})
+
+-- ==================== SISTEMA DE AUTOEXEC ====================
+if not getgenv().RakeHubLoaded then
+    getgenv().RakeHubLoaded = true
+    
+    local function setupAutoExec()
+        pcall(function()
+            if writefile and readfile and isfile then
+                local scriptContent = readfile("RakeHub_AutoExec.lua")
+                if not scriptContent then
+                    local currentScript = getfenv(1).script
+                    if currentScript then
+                        writefile("RakeHub_AutoExec.lua", currentScript)
+                    end
+                end
+            end
+        end)
+    end
+    setupAutoExec()
+end
+
+-- ==================== TAB PLAYER ====================
+local TabPlayer = Window:CreateTab("Player", 4483362458)
+
+local InfStamina = false
+local staminaConnection = nil
+local InfJumpEnabled = false
+local jumpConnection = nil
+local FlareCollectEnabled = false
+local flareCollectConnection = nil
+local NoFogEnabled = false
+local fogConnection = nil
+local InstaOpenSupplyEnabled = false
+local instaOpenConnection = nil
+
+local function restoreStates()
+    if InfStamina and not staminaConnection then
+        local staminaTable = nil
+        for _, v in pairs(getgc(true)) do
+            if type(v) == "table" and rawget(v, "STAMINA_REGEN") then
+                staminaTable = v
+                break
+            end
+        end
+        if staminaTable then
+            staminaConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                staminaTable.STAMINA_REGEN = 100
+                staminaTable.JUMP_STAMINA = 0
+                staminaTable.JUMP_COOLDOWN = 0
+                staminaTable.STAMINA_TAKE = 0
+                staminaTable.stamina = 100
+            end)
+        end
+    end
+    
+    if NoFogEnabled and not fogConnection then
+        fogConnection = game:GetService("RunService").Heartbeat:Connect(function()
+            local lighting = game:GetService("ReplicatedStorage"):FindFirstChild("CurrentLightingProperties")
+            if lighting then
+                local fogEnd = lighting:FindFirstChild("FogEnd")
+                if fogEnd and fogEnd.Value ~= 99999 then
+                    fogEnd.Value = 99999
+                end
+                local fogStart = lighting:FindFirstChild("FogStart")
+                if fogStart and fogStart.Value ~= 99999 then
+                    fogStart.Value = 99999
+                end
+            end
+        end)
+    end
+end
+
+game.Players.LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    restoreStates()
+end)
+
+-- Stamina Infinita
+TabPlayer:CreateToggle({
+    Name = "Stamina Infinita",
+    CurrentValue = false,
+    Flag = "InfStamina",
+    Callback = function(Value)
+        InfStamina = Value
+        if InfStamina then
+            if staminaConnection then staminaConnection:Disconnect() end
+            local staminaTable = nil
+            for _, v in pairs(getgc(true)) do
+                if type(v) == "table" and rawget(v, "STAMINA_REGEN") then
+                    staminaTable = v
+                    break
+                end
+            end
+            if staminaTable then
+                staminaConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                    staminaTable.STAMINA_REGEN = 100
+                    staminaTable.JUMP_STAMINA = 0
+                    staminaTable.JUMP_COOLDOWN = 0
+                    staminaTable.STAMINA_TAKE = 0
+                    staminaTable.stamina = 100
+                end)
+            end
+        else
+            if staminaConnection then
+                staminaConnection:Disconnect()
+                staminaConnection = nil
+            end
+        end
+    end,
+})
+
+-- Infinite Jump
+TabPlayer:CreateToggle({
+    Name = "Infinite Jump",
+    CurrentValue = false,
+    Flag = "InfJump",
+    Callback = function(Value)
+        InfJumpEnabled = Value
+        local player = game.Players.LocalPlayer
+        if InfJumpEnabled then
+            if jumpConnection then jumpConnection:Disconnect() end
+            jumpConnection = game:GetService("UserInputService").JumpRequest:Connect(function()
+                if player.Character and player.Character:FindFirstChild("Humanoid") then
+                    player.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
+            end)
+        else
+            if jumpConnection then
+                jumpConnection:Disconnect()
+                jumpConnection = nil
+            end
+        end
+    end,
+})
+
+-- Auto Collect Flare (CORRIGIDO - Teleporta player até a flare)
+TabPlayer:CreateToggle({
+    Name = "Auto Collect Flare",
+    CurrentValue = false,
+    Flag = "AutoFlare",
+    Callback = function(Value)
+        FlareCollectEnabled = Value
+        local player = game.Players.LocalPlayer
+        if FlareCollectEnabled then
+            if flareCollectConnection then flareCollectConnection:Disconnect() end
+            local function teleportToFlare(flare)
+                if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                    local hrp = player.Character.HumanoidRootPart
+                    local flarePos
+                    if flare:IsA("Model") then
+                        flarePos = flare:GetPivot().Position
+                    else
+                        flarePos = flare.Position
+                    end
+                    hrp.CFrame = CFrame.new(flarePos + Vector3.new(0, 3, 0))
+                end
+            end
+            local existingFlare = workspace:FindFirstChild("FlareGunPickUp")
+            if existingFlare then teleportToFlare(existingFlare) end
+            flareCollectConnection = workspace.DescendantAdded:Connect(function(desc)
+                if desc.Name == "FlareGunPickUp" then
+                    task.wait(0.1)
+                    teleportToFlare(desc)
+                end
+            end)
+        else
+            if flareCollectConnection then
+                flareCollectConnection:Disconnect()
+                flareCollectConnection = nil
+            end
+        end
+    end,
+})
+
+-- Bring All Scrap
+TabPlayer:CreateButton({
+    Name = "Bring All Scrap",
+    Callback = function()
+        local player = game.Players.LocalPlayer
+        local character = player.Character
+        if not character then return end
+        local hrp = character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        local filter = workspace:FindFirstChild("Filter")
+        if not filter then return end
+        local scrapSpawns = filter:FindFirstChild("ScrapSpawns")
+        if not scrapSpawns then return end
+        local broughtCount = 0
+        for _, obj in ipairs(scrapSpawns:GetDescendants()) do
+            if obj.Name == "Scrap" and obj:IsA("BasePart") then
+                obj.CFrame = hrp.CFrame + Vector3.new(0, 3, 0)
+                broughtCount = broughtCount + 1
+            end
+        end
+    end,
+})
+
+-- No Fog (Sem Nevoeiro)
+TabPlayer:CreateToggle({
+    Name = "No Fog (Sem Nevoeiro)",
+    CurrentValue = false,
+    Flag = "NoFog",
+    Callback = function(Value)
+        NoFogEnabled = Value
+        if NoFogEnabled then
+            if fogConnection then fogConnection:Disconnect() end
+            fogConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                local lighting = game:GetService("ReplicatedStorage"):FindFirstChild("CurrentLightingProperties")
+                if lighting then
+                    local fogEnd = lighting:FindFirstChild("FogEnd")
+                    if fogEnd and fogEnd.Value ~= 99999 then
+                        fogEnd.Value = 99999
+                    end
+                    local fogStart = lighting:FindFirstChild("FogStart")
+                    if fogStart and fogStart.Value ~= 99999 then
+                        fogStart.Value = 99999
+                    end
+                end
+            end)
+        else
+            if fogConnection then
+                fogConnection:Disconnect()
+                fogConnection = nil
+            end
+            local lighting = game:GetService("ReplicatedStorage"):FindFirstChild("CurrentLightingProperties")
+            if lighting then
+                local fogEnd = lighting:FindFirstChild("FogEnd")
+                local fogStart = lighting:FindFirstChild("FogStart")
+                if fogEnd then fogEnd.Value = 75 end
+                if fogStart then fogStart.Value = 0 end
+            end
+        end
+    end,
+})
+
+-- Insta Open Supply Drop
+TabPlayer:CreateToggle({
+    Name = "Insta Open Supply Drop",
+    CurrentValue = false,
+    Flag = "InstaOpenSupply",
+    Callback = function(Value)
+        InstaOpenSupplyEnabled = Value
+        if InstaOpenSupplyEnabled then
+            if instaOpenConnection then instaOpenConnection:Disconnect() end
+            instaOpenConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                pcall(function()
+                    local player = game.Players.LocalPlayer
+                    local character = player.Character
+                    if not character then return end
+                    local hrp = character:FindFirstChild("HumanoidRootPart")
+                    if not hrp then return end
+                    local debris = workspace:FindFirstChild("Debris")
+                    if not debris then return end
+                    local supplyCrates = debris:FindFirstChild("SupplyCrates")
+                    if not supplyCrates then return end
+                    local box = supplyCrates:FindFirstChild("Box")
+                    if not box then return end
+                    
+                    local boxPart = box:FindFirstChild("HitBox") or box:FindFirstChild("Box")
+                    if not boxPart then return end
+                    local distance = (hrp.Position - boxPart.Position).Magnitude
+                    
+                    if distance <= 30 then
+                        local unlockValue = box:FindFirstChild("UnlockValue")
+                        if unlockValue then
+                            unlockValue.Value = 100
+                        end
+                        
+                        local guiPart = box:FindFirstChild("GUIPart")
+                        if guiPart then
+                            local prompt = guiPart:FindFirstChild("ProximityPrompt")
+                            if prompt then
+                                for i, v in pairs(prompt:GetAttributes()) do
+                                    prompt:SetAttribute(tostring(i), false)
+                                end
+                                pcall(function()
+                                    prompt.HoldDuration = 0
+                                end)
+                            end
+                        end
+                    end
+                end)
+            end)
+        else
+            if instaOpenConnection then
+                instaOpenConnection:Disconnect()
+                instaOpenConnection = nil
+            end
+        end
+    end,
+})
+
+-- ==================== TAB ESP ====================
+local TabESP = Window:CreateTab("ESP", 4483362458)
+local LocalPlayer = game.Players.LocalPlayer
+
+-- ESP Flare Gun
+local FlareESPEnabled = false
+local flareESPConnection = nil
+local flareBillboards = {}
+
+TabESP:CreateToggle({
+    Name = "ESP Flare Gun",
+    CurrentValue = false,
+    Flag = "FlareESP",
+    Callback = function(Value)
+        FlareESPEnabled = Value
+        if FlareESPEnabled then
+            local function createFlareESP(flareGun)
+                local adornee = (flareGun:IsA("Model") and (flareGun.PrimaryPart or flareGun:FindFirstChildWhichIsA("BasePart"))) or flareGun
+                if not adornee then return end
+                local billboard = Instance.new("BillboardGui")
+                billboard.Adornee = adornee
+                billboard.AlwaysOnTop = true
+                billboard.LightInfluence = 0
+                billboard.Size = UDim2.new(0, 120, 0, 25)
+                billboard.StudsOffset = Vector3.new(0, 3, 0)
+                billboard.Parent = LocalPlayer.PlayerGui
+                local label = Instance.new("TextLabel")
+                label.Size = UDim2.new(1, 0, 1, 0)
+                label.BackgroundTransparency = 1
+                label.Text = "FLARE GUN"
+                label.TextColor3 = Color3.fromRGB(255, 0, 0)
+                label.TextScaled = true
+                label.Font = Enum.Font.GothamBold
+                label.TextTransparency = 0.2
+                label.Parent = billboard
+                table.insert(flareBillboards, {billboard = billboard, model = flareGun})
+            end
+            local existingFlare = workspace:FindFirstChild("FlareGunPickUp")
+            if existingFlare then createFlareESP(existingFlare) end
+            flareESPConnection = workspace.DescendantAdded:Connect(function(desc)
+                if desc.Name == "FlareGunPickUp" then
+                    createFlareESP(desc)
+                end
+            end)
+        else
+            if flareESPConnection then
+                flareESPConnection:Disconnect()
+                flareESPConnection = nil
+            end
+            for _, entry in ipairs(flareBillboards) do
+                if entry.billboard then entry.billboard:Destroy() end
+            end
+            flareBillboards = {}
+        end
+    end,
+})
+
+-- ESP Supply Drop (2D Box + Texto)
+local SupplyESPEnabled = false
+local supplyDrawings = {}
+
+TabESP:CreateToggle({
+    Name = "ESP Supply Drop",
+    CurrentValue = false,
+    Flag = "SupplyESP",
+    Callback = function(Value)
+        SupplyESPEnabled = Value
+        if SupplyESPEnabled then
+            local supplyDrawing = Drawing.new("Square")
+            supplyDrawing.Visible = false
+            supplyDrawing.Thickness = 2
+            supplyDrawing.Color = Color3.fromRGB(255, 255, 0)
+            supplyDrawing.Transparency = 1
+            supplyDrawing.Filled = false
+            table.insert(supplyDrawings, supplyDrawing)
+            
+            local supplyText = Drawing.new("Text")
+            supplyText.Visible = false
+            supplyText.Size = 14
+            supplyText.Center = true
+            supplyText.Outline = true
+            supplyText.OutlineColor = Color3.fromRGB(0, 0, 0)
+            supplyText.Color = Color3.fromRGB(255, 255, 0)
+            supplyText.Font = 3
+            supplyText.Text = "SUPPLY DROP"
+            table.insert(supplyDrawings, supplyText)
+            
+            game:GetService("RunService").RenderStepped:Connect(function()
+                pcall(function()
+                    local debris = workspace:FindFirstChild("Debris")
+                    if not debris then
+                        supplyDrawing.Visible = false
+                        supplyText.Visible = false
+                        return
+                    end
+                    
+                    local supplyCrates = debris:FindFirstChild("SupplyCrates")
+                    if not supplyCrates then
+                        supplyDrawing.Visible = false
+                        supplyText.Visible = false
+                        return
+                    end
+                    
+                    local box = supplyCrates:FindFirstChild("Box")
+                    if not box then
+                        supplyDrawing.Visible = false
+                        supplyText.Visible = false
+                        return
+                    end
+                    
+                    local boxPart = box:FindFirstChild("Box") or box:FindFirstChild("HitBox") or box.PrimaryPart
+                    if not boxPart then
+                        supplyDrawing.Visible = false
+                        supplyText.Visible = false
+                        return
+                    end
+                    
+                    local camera = workspace.CurrentCamera
+                    local boxPos = camera:WorldToViewportPoint(boxPart.Position)
+                    
+                    if boxPos.Z > 0 then
+                        local size = Vector2.new(200, 200) / boxPos.Z
+                        supplyDrawing.Size = Vector2.new(size.X, size.Y)
+                        supplyDrawing.Position = Vector2.new(boxPos.X - size.X/2, boxPos.Y - size.Y/2)
+                        supplyDrawing.Visible = true
+                        
+                        supplyText.Position = Vector2.new(boxPos.X, boxPos.Y - size.Y/2 - 20)
+                        supplyText.Visible = true
+                    else
+                        supplyDrawing.Visible = false
+                        supplyText.Visible = false
+                    end
+                end)
+            end)
+        else
+            for _, drawing in ipairs(supplyDrawings) do
+                if drawing then drawing:Remove() end
+            end
+            supplyDrawings = {}
+        end
+    end,
+})
+
+-- ESP Player (COM COR BASEADA NA VIDA)
+local PlayerESPEnabled = false
+local espDrawings = {}
+local playerESPConnection = nil
+
+local function getHealthColor(health, maxHealth)
+    local ratio = health / maxHealth
+    if ratio > 0.66 then
+        return Color3.fromRGB(0, 255, 0) -- Verde
+    elseif ratio > 0.33 then
+        return Color3.fromRGB(255, 255, 0) -- Amarelo
+    else
+        return Color3.fromRGB(255, 0, 0) -- Vermelho
+    end
+end
+
+local function createPlayerESP(player)
+    if player == LocalPlayer then return end
+    
+    local drawings = {
+        Top = Drawing.new("Line"),
+        Bottom = Drawing.new("Line"),
+        Left = Drawing.new("Line"),
+        Right = Drawing.new("Line"),
+        NameTag = Drawing.new("Text")
+    }
+    
+    for _, line in pairs({"Top", "Bottom", "Left", "Right"}) do
+        drawings[line].Visible = false
+        drawings[line].Thickness = 2
+        drawings[line].Transparency = 1
+    end
+    
+    drawings.NameTag.Visible = false
+    drawings.NameTag.Size = 14
+    drawings.NameTag.Center = true
+    drawings.NameTag.Outline = true
+    drawings.NameTag.OutlineColor = Color3.fromRGB(0, 0, 0)
+    drawings.NameTag.Font = 3
+    
+    local entry = {player = player, drawings = drawings}
+    table.insert(espDrawings, entry)
+    
+    local connection
+    connection = game:GetService("RunService").RenderStepped:Connect(function()
+        pcall(function()
+            if not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") or not player.Character:FindFirstChild("Head") then
+                for _, d in pairs(drawings) do d.Visible = false end
+                return
+            end
+            
+            local humanoid = player.Character:FindFirstChild("Humanoid")
+            if humanoid and humanoid.Health <= 0 then
+                for _, d in pairs(drawings) do d.Visible = false end
+                return
+            end
+            
+            local camera = workspace.CurrentCamera
+            local hrp = player.Character.HumanoidRootPart
+            local head = player.Character.Head
+            
+            local screenPos, onScreen = camera:WorldToViewportPoint(hrp.Position)
+            
+            if not onScreen then
+                for _, d in pairs(drawings) do d.Visible = false end
+                return
+            end
+            
+            local scale = 2
+            local size = Vector3.new(2, 3, 0) * scale
+            
+            local TL = camera:WorldToViewportPoint((hrp.CFrame * CFrame.new(size.X, size.Y, 0)).p)
+            local TR = camera:WorldToViewportPoint((hrp.CFrame * CFrame.new(-size.X, size.Y, 0)).p)
+            local BL = camera:WorldToViewportPoint((hrp.CFrame * CFrame.new(size.X, -size.Y, 0)).p)
+            local BR = camera:WorldToViewportPoint((hrp.CFrame * CFrame.new(-size.X, -size.Y, 0)).p)
+            
+            drawings.Top.From = Vector2.new(TL.X, TL.Y)
+            drawings.Top.To = Vector2.new(TR.X, TR.Y)
+            drawings.Bottom.From = Vector2.new(BL.X, BL.Y)
+            drawings.Bottom.To = Vector2.new(BR.X, BR.Y)
+            drawings.Left.From = Vector2.new(TL.X, TL.Y)
+            drawings.Left.To = Vector2.new(BL.X, BL.Y)
+            drawings.Right.From = Vector2.new(TR.X, TR.Y)
+            drawings.Right.To = Vector2.new(BR.X, BR.Y)
+            
+            local headPos = camera:WorldToViewportPoint((head.CFrame * CFrame.new(0, 1.5, 0)).p)
+            drawings.NameTag.Position = Vector2.new(headPos.X, headPos.Y)
+            drawings.NameTag.Text = player.Name
+            
+            -- Cor baseada na vida
+            local health = humanoid.Health
+            local maxHealth = humanoid.MaxHealth
+            local color = getHealthColor(health, maxHealth)
+            
+            for _, line in pairs({"Top", "Bottom", "Left", "Right"}) do
+                drawings[line].Color = color
+            end
+            drawings.NameTag.Color = color
+            
+            for _, d in pairs(drawings) do d.Visible = true end
+        end)
+    end)
+    
+    local playerRemoving
+    playerRemoving = game.Players.PlayerRemoving:Connect(function(plr)
+        if plr == player then
+            connection:Disconnect()
+            playerRemoving:Disconnect()
+            for _, d in pairs(drawings) do d:Remove() end
+            for i, e in ipairs(espDrawings) do
+                if e.player == player then
+                    table.remove(espDrawings, i)
+                    break
+                end
+            end
+        end
+    end)
+end
+
+local function clearPlayerESP()
+    for _, entry in ipairs(espDrawings) do
+        for _, d in pairs(entry.drawings) do
+            pcall(function() d:Remove() end)
+        end
+    end
+    espDrawings = {}
+end
+
+TabESP:CreateToggle({
+    Name = "ESP Player (Box 2D + Nome)",
+    CurrentValue = false,
+    Flag = "PlayerESP",
+    Callback = function(Value)
+        PlayerESPEnabled = Value
+        if PlayerESPEnabled then
+            clearPlayerESP()
+            
+            for _, player in ipairs(game.Players:GetPlayers()) do
+                createPlayerESP(player)
+            end
+            
+            playerESPConnection = game.Players.PlayerAdded:Connect(function(player)
+                task.wait(0.5)
+                createPlayerESP(player)
+            end)
+        else
+            if playerESPConnection then
+                playerESPConnection:Disconnect()
+                playerESPConnection = nil
+            end
+            clearPlayerESP()
+        end
+    end,
+})
+
+-- ESP Rake + Traps (ATIVADO AUTOMATICAMENTE)
+local espActivated = false
+
+local function activateESPRakeTraps()
+    if espActivated then return end
+    espActivated = true
+    local success, err = pcall(function()
+        loadstring(game:HttpGet("https://pastebin.com/raw/H7yv9gMm"))()
+    end)
+    if success then
+        local espButton = TabESP:GetButton("ESP Rake + Traps")
+        if espButton then espButton:SetVisible(false) end
+    end
+end
+
+TabESP:CreateButton({
+    Name = "ESP Rake + Traps (Clique para ativar)",
+    Callback = function()
+        if espActivated then return end
+        activateESPRakeTraps()
+    end,
+})
+
+task.delay(2, function()
+    activateESPRakeTraps()
+end)
+
+-- ==================== TAB TRAPS ====================
+local TabTraps = Window:CreateTab("Traps", 4483362458)
+
+local function countTraps()
+    local debris = workspace:FindFirstChild("Debris")
+    if not debris then return 0 end
+    local trapsFolder = debris:FindFirstChild("Traps")
+    if not trapsFolder then return 0 end
+    return #trapsFolder:GetChildren()
+end
+
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local FloatingButton = Instance.new("ScreenGui")
+FloatingButton.Name = "TrapFloatingButton"
+FloatingButton.Parent = PlayerGui
+FloatingButton.ResetOnSpawn = false
+
+local Button = Instance.new("TextButton")
+Button.Size = UDim2.new(0, 60, 0, 30)
+Button.Position = UDim2.new(0.5, -30, 0, 10)
+Button.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+Button.BackgroundTransparency = 0.3
+Button.BorderSizePixel = 0
+Button.Text = "0 Traps"
+Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+Button.TextScaled = true
+Button.Font = Enum.Font.GothamBold
+Button.Parent = FloatingButton
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 8)
+Corner.Parent = Button
+
+local function updateButton()
+    local count = countTraps()
+    Button.Text = count .. " Trap" .. (count ~= 1 and "s" or "")
+    if count == 0 then
+        Button.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+    elseif count <= 5 then
+        Button.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+    else
+        Button.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    end
+end
+
+game:GetService("RunService").Heartbeat:Connect(updateButton)
+
+local function pullTrap()
+    local Workspace = game:GetService("Workspace")
+    local player = game.Players.LocalPlayer
+    local character = player.Character
+    if not character then return false end
+    local debris = Workspace:FindFirstChild("Debris")
+    if not debris then return false end
+    local trapsFolder = debris:FindFirstChild("Traps")
+    if not trapsFolder then return false end
+    local rake = Workspace:FindFirstChild("Rake")
+    if not rake then return false end
+    local traps = trapsFolder:GetChildren()
+    if #traps == 0 then return false end
+    local trapModel = traps[math.random(1, #traps)]
+    
+    local possibleParts = {"Right Leg", "Left Leg", "Torso"}
+    local validParts = {}
+    for _, name in ipairs(possibleParts) do
+        local part = rake:FindFirstChild(name)
+        if part and part:IsA("BasePart") then
+            table.insert(validParts, part)
+        end
+    end
+    if #validParts == 0 then return false end
+    local targetPart = validParts[math.random(1, #validParts)]
+    
+    if trapModel:IsA("Model") then
+        trapModel:PivotTo(targetPart.CFrame * CFrame.new(0, 2, 0))
+    else
+        trapModel.CFrame = targetPart.CFrame * CFrame.new(0, 2, 0)
+    end
+    updateButton()
+    return true
+end
+
+Button.MouseButton1Click:Connect(function()
+    pullTrap()
+end)
+
+TabTraps:CreateButton({
+    Name = "Trap Puller (Clique na UI)",
+    Callback = function()
+        pullTrap()
+    end,
+})
+
+-- ==================== TAB MAIN ====================
+local TabMain = Window:CreateTab("Main", 4483362458)
+
+-- Force Third Person
+local ForceThirdPerson = false
+local cameraConnection = nil
+
+TabMain:CreateToggle({
+    Name = "Force Third Person",
+    CurrentValue = false,
+    Flag = "ForceThirdPerson",
+    Callback = function(Value)
+        ForceThirdPerson = Value
+        if ForceThirdPerson then
+            if cameraConnection then cameraConnection:Disconnect() end
+            cameraConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                pcall(function()
+                    game.Players.LocalPlayer.CameraMode = Enum.CameraMode.Classic
+                    game.Players.LocalPlayer.CameraMinZoomDistance = 0.5
+                    game.Players.LocalPlayer.CameraMaxZoomDistance = 400
+                end)
+            end)
+        else
+            if cameraConnection then
+                cameraConnection:Disconnect()
+                cameraConnection = nil
+            end
+            pcall(function()
+                game.Players.LocalPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+            end)
+        end
+    end,
+})
+
+-- Rejoin Server
+TabMain:CreateButton({
+    Name = "Rejoin Server",
+    Callback = function()
+        local teleportService = game:GetService("TeleportService")
+        local gameId = game.PlaceId
+        local jobId = game.JobId
+        
+        if #jobId > 0 and jobId ~= "" then
+            pcall(function()
+                teleportService:TeleportToPlaceInstance(gameId, jobId, game.Players.LocalPlayer)
+            end)
+        else
+            pcall(function()
+                teleportService:Teleport(gameId, game.Players.LocalPlayer)
+            end)
+        end
+    end,
+})
+
+TabMain:CreateButton({
+    Name = "Manual Kill Aura Mobile",
+    Callback = function()
+        local success, err = pcall(function()
+            loadstring(game:HttpGet("https://pastebin.com/raw/w577xnna"))()
+        end)
+    end,
+})
+
+TabMain:CreateButton({
+    Name = "Telescinese Tool",
+    Callback = function()
+        local success, err = pcall(function()
+            loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-Telekinesis-134323"))()
+        end)
+    end,
+})
+
+-- Anti-Lag (ATIVADO AUTOMATICAMENTE)
+local antiLagActivated = false
+
+local function activateAntiLag()
+    if antiLagActivated then return end
+    antiLagActivated = true
+    local success, err = pcall(function()
+        loadstring(game:HttpGet("https://pastebin.com/raw/91JwT2Y3"))()
+    end)
+    if success then
+        local antiLagButton = TabMain:GetButton("Anti-Lag (Auto)")
+        if antiLagButton then antiLagButton:SetVisible(false) end
+    end
+end
+
+TabMain:CreateButton({
+    Name = "Anti-Lag (Auto)",
+    Callback = function()
+        if not antiLagActivated then activateAntiLag() end
+    end,
+})
+
+task.delay(1, function()
+    activateAntiLag()
+end)
